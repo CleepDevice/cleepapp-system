@@ -1,10 +1,19 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+
+- Apply LED power/activity tweaks in `_on_start` (not on configure join barrier)
+
 ## [2.3.0] - 2024-09-30
+
 ### Fixed
+
 - Fix documentation
 
 ### Changed
+
 - Move monitoring widget to desc.json file
 - Migrate drivers directive to config-drivers component
 - Add new config-code component
@@ -13,23 +22,30 @@
 - Use TaskFactory
 
 ## [2.2.0] - 2023-03-09
+
 ### Fixed
+
 - Led state is not properly restored after a reboot
 
 ### Changed
+
 - Restore original activity led trigger mode to default mode (mmc0) when enabled again
 - Force option added to reboot and halt device functions
 
 ## [2.1.2] - 2022-01-25
+
 ### Fixed
+
 - Move system python dependencies from core
 
 ### Added
+
 - Codemirror CSS from core moved to system app
 
 ## [2.1.1] - 2021-07-27
 
 ### Fixed
+
 * Fix LED tweak on raspi zero and oldest raspi (first version)
 
 ## [2.1.0] - 2021-05-18

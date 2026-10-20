@@ -139,9 +139,11 @@ class TestsSystem(unittest.TestCase):
     def test_on_start(self):
         self.init_session(start_module=False)
         self.module._System__start_monitoring_tasks = Mock()
+        self.module._System__apply_tweaks = Mock()
 
         self.session.start_module(self.module)
 
+        self.assertTrue(self.module._System__apply_tweaks.called)
         self.assertTrue(self.module._System__start_monitoring_tasks.called)
 
     def test_get_module_config(self):

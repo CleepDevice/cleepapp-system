@@ -147,13 +147,11 @@ class System(CleepModule):
         # configure not renderable events
         self._set_not_renderable_events()
 
-        # apply tweaks
-        self.__apply_tweaks()
-
     def _on_start(self):
         """
         Application started
         """
+        self.__apply_tweaks()
         self.__start_monitoring_tasks()
 
     def _on_stop(self):
