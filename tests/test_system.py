@@ -3,9 +3,7 @@
 from cleep.libs.tests import session
 import unittest
 import logging
-import sys
 import os
-sys.path.append('../')
 from backend.system import System
 from cleep.exception import InvalidParameter, MissingParameter, CommandError, Unauthorized, CommandInfo, NoResponse
 from cleep.libs.tests.common import get_log_level

@@ -4,6 +4,7 @@
 
 ### Changed
 
+- Replace `postinst.sh` with declarative `scripts/postinst.json`
 - Apply LED power/activity tweaks in `_on_start` (not on configure join barrier)
 
 ## [2.3.0] - 2024-09-30
