@@ -2,10 +2,22 @@
 
 ## [Unreleased]
 
+## [2.4.0] - 2026-03-26
+
 ### Changed
 
 - Replace `postinst.sh` with declarative `scripts/postinst.json`
 - Apply LED power/activity tweaks in `_on_start` (not on configure join barrier)
+- Use config-tabs from Cleep design system
+- Add black/isort pre-commit hooks (same setup as cleepapp-update)
+- Drop unused DEFAULT_CONFIG keys (`ssl`, `auth`, `rpcport`) and strip them from runtime config
+- Remove dead disk-monitoring stubs and orphan events/widgets (`status.update`, resource acquire/release, alert.disk, monitor.widget.js)
+
+### Fixed
+
+- Align config debug flag with `CleepConf.is_core_debugged`
+- Start/stop monitoring tasks when enabling/disabling monitoring
+- Detect Pi Zero LED polarity with `"zero" in model` (`.find("zero")` is falsy at index 0)
 
 ## [2.3.0] - 2024-09-30
 
@@ -102,4 +114,3 @@
 ## [1.0.0] - 2018-10-08
 
 * First official release
-

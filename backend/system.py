@@ -1,22 +1,21 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-import os
 import logging
-from datetime import datetime
+import os
 import time
-from zipfile import ZipFile, ZIP_DEFLATED
+from datetime import datetime
 from tempfile import NamedTemporaryFile
-import psutil
-from cleep.exception import InvalidParameter, CommandError, CommandInfo
-from cleep.core import CleepModule
-from cleep.libs.internals.task import Task
-from cleep.libs.internals.console import Console
-from cleep.libs.configs.cleepconf import CleepConf
-import cleep.libs.internals.tools as Tools
-from cleep import __version__ as VERSION
-from cleep.libs.internals.cleepbackup import CleepBackup
+from zipfile import ZIP_DEFLATED, ZipFile
 
+import cleep.libs.internals.tools as Tools
+import psutil
+from cleep import __version__ as VERSION
+from cleep.core import CleepModule
+from cleep.exception import CommandError, CommandInfo, InvalidParameter
+from cleep.libs.configs.cleepconf import CleepConf
+from cleep.libs.internals.cleepbackup import CleepBackup
+from cleep.libs.internals.console import Console
 
 __all__ = ["System"]
 
@@ -27,7 +26,7 @@ class System(CleepModule):
     """
 
     MODULE_AUTHOR = "Cleep"
-    MODULE_VERSION = "2.3.0"
+    MODULE_VERSION = "2.4.0"
     MODULE_CATEGORY = "APPLICATION"
     MODULE_DEPS = []
     MODULE_DESCRIPTION = "Helps controlling and monitoring the device"
@@ -43,9 +42,6 @@ class System(CleepModule):
 
     DEFAULT_CONFIG = {
         "monitoring": False,
-        "ssl": False,
-        "auth": False,
-        "rpcport": 80,
         "eventsnotrenderable": [],
         "crashreport": True,
         "cleepbackupdelay": 15,
@@ -56,11 +52,8 @@ class System(CleepModule):
 
     MONITORING_CPU_DELAY = 60.0  # 1 minute
     MONITORING_MEMORY_DELAY = 300.0  # 5 minutes
-    MONITORING_DISKS_DELAY = 21600  # 6 hours
 
     THRESHOLD_MEMORY = 80.0
-    THRESHOLD_DISK_SYSTEM = 80.0
-    THRESHOLD_DISK_EXTERNAL = 90.0
 
     EVENT_SEPARATOR = "__"
 
@@ -82,7 +75,6 @@ class System(CleepModule):
         self.__monitor_memory_uuid = None
         self.__monitoring_cpu_task = None
         self.__monitoring_memory_task = None
-        # self.__monitoring_disks_task = None
         self.__process = None
         self.__need_restart = False
         self.cleep_update_pending = False
@@ -122,7 +114,7 @@ class System(CleepModule):
         # store device uuids for events
         devices = self.get_module_devices()
         monitor_uuid = None
-        for (device_uuid, device) in devices.items():
+        for device_uuid, device in devices.items():
             if device["type"] == "monitorcpu":
                 self.__monitor_cpu_uuid = device_uuid
             elif device["type"] == "monitormemory":
@@ -186,6 +178,10 @@ class System(CleepModule):
         """
         config = self._get_config()
 
+        # drop legacy keys migrated out of this app
+        for obsolete_key in ("ssl", "auth", "rpcport"):
+            config.pop(obsolete_key, None)
+
         # add volatile infos
         config.update(
             {
@@ -212,11 +208,13 @@ class System(CleepModule):
 
         monitor_device = next((dev for dev in devices.values() if dev["type"] == "monitor"), None)
         if monitor_device:
-            monitor_device.update({
-                "uptime": System.get_uptime(),
-                "cpu": self.get_cpu_usage(),
-                "memory": self.get_memory_usage(),
-            })
+            monitor_device.update(
+                {
+                    "uptime": System.get_uptime(),
+                    "cpu": self.get_cpu_usage(),
+                    "memory": self.get_memory_usage(),
+                }
+            )
 
         cpu_data = {
             "hidden": not bool(self.__monitoring_cpu_task),
@@ -272,9 +270,7 @@ class System(CleepModule):
         if not self._set_config_field("monitoring", monitoring):
             raise CommandError("Unable to save configuration")
 
-        self.logger.info('plaf')
         if self._get_config_field("monitoring"):
-            self.logger.info('plouf')
             self.__start_monitoring_tasks()
         else:
             self.__stop_monitoring_tasks()
@@ -409,18 +405,10 @@ class System(CleepModule):
         if not self._get_config_field("monitoring"):
             return
 
-        self.__monitoring_cpu_task = self.task_factory.create_task(
-            self.MONITORING_CPU_DELAY, self._monitoring_cpu_task
-        )
+        self.__monitoring_cpu_task = self.task_factory.create_task(self.MONITORING_CPU_DELAY, self._monitoring_cpu_task)
         self.__monitoring_cpu_task.start()
-        self.__monitoring_memory_task = self.task_factory.create_task(
-            self.MONITORING_MEMORY_DELAY, self._monitoring_memory_task
-        )
+        self.__monitoring_memory_task = self.task_factory.create_task(self.MONITORING_MEMORY_DELAY, self._monitoring_memory_task)
         self.__monitoring_memory_task.start()
-        # self.__monitoring_disks_task = self.task_factory.create_task(
-        #    self.MONITORING_DISKS_DELAY, self._monitoring_disks_task
-        # )
-        # self.__monitoring_disks_task.start()
 
     def __stop_monitoring_tasks(self):
         """
@@ -433,8 +421,6 @@ class System(CleepModule):
         if self.__monitoring_memory_task is not None:
             self.__monitoring_memory_task.stop()
             self.__monitoring_memory_task = None
-        # if self.__monitoring_disks_task is not None:
-        #     self.__monitoring_disks_task.stop()
 
     def _monitoring_cpu_task(self):
         """
@@ -443,9 +429,7 @@ class System(CleepModule):
         if not self.get_monitoring():
             return
 
-        self.monitoring_cpu_event.send(
-            params=self.get_cpu_usage(), device_id=self.__monitor_cpu_uuid
-        )
+        self.monitoring_cpu_event.send(params=self.get_cpu_usage(), device_id=self.__monitor_cpu_uuid)
 
     def _monitoring_memory_task(self):
         """
@@ -458,122 +442,11 @@ class System(CleepModule):
         memory = self.get_memory_usage()
 
         # detect memory leak
-        percent = (
-            (float(memory["total"]) - float(memory["available"]))
-            / float(memory["total"])
-            * 100.0
-        )
+        percent = (float(memory["total"]) - float(memory["available"])) / float(memory["total"]) * 100.0
         if percent >= self.THRESHOLD_MEMORY:
-            self.alert_memory_event.send(
-                params={"percent": percent, "threshold": self.THRESHOLD_MEMORY}
-            )
+            self.alert_memory_event.send(params={"percent": percent, "threshold": self.THRESHOLD_MEMORY})
 
-        self.monitoring_memory_event.send(
-            params=memory, device_id=self.__monitor_memory_uuid
-        )
-
-    # TODO move to filesystem app
-    # def _monitoring_disks_task(self):
-    # """
-    #    Read disks usage
-    #    Only used to send alert when threshold reached
-    #    """
-    #    disks = self.get_filesystem_infos()
-    #    for disk in disks:
-    #        if not disk['mounted']:
-    #            continue
-    #
-    #        if disk['mountpoint'] == '/' and disk['percent'] >= self.THRESHOLD_DISK_SYSTEM:
-    #            self.alert_disk_event.send(params={
-    #                'percent': disk['percent'],
-    #                'threshold': self.THRESHOLD_DISK_SYSTEM,
-    #                'mountpoint': disk['mountpoint']
-    #            })
-    #
-    #        elif disk['mountpoint'] not in ('/', '/boot') and disk['percent'] >= self.THRESHOLD_DISK_EXTERNAL:
-    #            self.alert_disk_event.send(params={
-    #                'percent': disk['percent'],
-    #                'threshold': self.THRESHOLD_DISK_EXTERNAL,
-    #                'mountpoint': disk['mountpoint']
-    #            })
-
-    # TODO move to filesystem app
-    # def get_filesystem_infos(self):
-    #    """
-    #    Return filesystem infos (all values are in octets)
-    #
-    #    Returns:
-    #        list: list of devices available with some informations::
-    #
-    #            [
-    #                {
-    #                    'device': <device path /dev/XXX (string)>
-    #                    'uuid': <device uuid like found in blkid (string)>,
-    #                    'system': <system partition (bool)>,
-    #                    'mountpoint': <mountpoint (string)>
-    #                    'mounted': <partition is mounted (bool)>,
-    #                    'mounttype': <partition type (string)>,
-    #                    'options': <mountpoint options (string)>,
-    #                    'total': <partition total space in octets (number)>,
-    #                    'used': <partition used space in octets (number)>,
-    #                    'free': <partition free space in octets (number)>,
-    #                    'percent': <partition used space in percentage (number)>
-    #                },
-    #                ...
-    #            ]
-    #
-    #    """
-    #    # get mounted partitions and all devices
-    #    fstab = Fstab(self.cleep_filesystem)
-    #    mounted_partitions = fstab.get_mountpoints()
-    #    self.logger.debug('mounted_partitions=%s' % mounted_partitions)
-    #    all_devices = fstab.get_all_devices()
-    #    self.logger.debug('all_devices=%s' % all_devices)
-    #
-    #    # build output
-    #    fsinfos = []
-    #    for device in all_devices:
-    #        # check if partition is mounted
-    #        mounted = {'mounted':False, 'mountpoint':'', 'mounttype':'-', 'options':'', 'uuid':None}
-    #        system = False
-    #        for partition in mounted_partitions:
-    #            if mounted_partitions[partition]['device'] == device:
-    #                mounted['mounted'] = True
-    #                mounted['mountpoint'] = mounted_partitions[partition]['mountpoint']
-    #                mounted['device'] = mounted_partitions[partition]['device']
-    #                mounted['uuid'] = mounted_partitions[partition]['uuid']
-    #                mounted['mounttype'] = mounted_partitions[partition]['mounttype']
-    #                mounted['options'] = mounted_partitions[partition]['options']
-    #                if mounted_partitions[partition]['mountpoint'] in ('/', '/boot'):
-    #                    system = True
-    #
-    #        # get mounted partition usage
-    #        usage = {'total':0, 'used':0, 'free':0, 'percent':0.0}
-    #        if mounted['mounted']:
-    #            sdiskusage = psutil.disk_usage(mounted['mountpoint'])
-    #            self.logger.debug('diskusage for %s: %s' % (device, sdiskusage))
-    #            usage['total'] = sdiskusage.total
-    #            usage['used'] = sdiskusage.used
-    #            usage['free'] = sdiskusage.free
-    #            usage['percent'] = sdiskusage.percent
-    #
-    #        # fill infos
-    #        fsinfos.append({
-    #            'device': device,
-    #            'uuid': mounted['uuid'],
-    #            'system': system,
-    #            'mountpoint': mounted['mountpoint'],
-    #            'mounted': mounted['mounted'],
-    #            'mounttype': mounted['mounttype'],
-    #            'options': mounted['options'],
-    #            'total': usage['total'],
-    #            'used': usage['used'],
-    #            'free': usage['free'],
-    #            'percent': usage['percent']
-    #        })
-    #
-    #    self.logger.debug('Filesystem infos: %s' % fsinfos)
-    #    return fsinfos
+        self.monitoring_memory_event.send(params=memory, device_id=self.__monitor_memory_uuid)
 
     def download_logs(self):
         """
@@ -718,9 +591,7 @@ class System(CleepModule):
         else:
             resp = self.send_command("set_debug", module_name, {"debug": debug})
         if resp.error:
-            self.logger.error(
-                "Unable to set debug on module %s: %s", module_name, resp.message
-            )
+            self.logger.error("Unable to set debug on module %s: %s", module_name, resp.message)
             raise CommandError("Update debug failed")
 
     def _set_not_renderable_events(self):
@@ -731,11 +602,11 @@ class System(CleepModule):
         for event_not_renderable in self.get_not_renderable_events():
             try:
                 self.logger.debug(
-                    'Disable event "%s" rendering for "%s"', event_not_renderable["event"], event_not_renderable["renderer"],
+                    'Disable event "%s" rendering for "%s"',
+                    event_not_renderable["event"],
+                    event_not_renderable["renderer"],
                 )
-                event = self.events_broker.get_event_instance(
-                    event_not_renderable["event"]
-                )
+                event = self.events_broker.get_event_instance(event_not_renderable["event"])
                 event.set_renderable(event_not_renderable["renderer"], False)
             except Exception:
                 # event does not exists anymore, delete it
@@ -815,7 +686,7 @@ class System(CleepModule):
         # split items to get renderer and event splitted
         events_not_renderable = []
         for item in self._get_config_field("eventsnotrenderable"):
-            (renderer, event) = item.split(self.EVENT_SEPARATOR)
+            renderer, event = item.split(self.EVENT_SEPARATOR)
             events_not_renderable.append({"renderer": renderer, "event": event})
 
         return events_not_renderable
@@ -1061,8 +932,9 @@ class System(CleepModule):
             return
 
         raspi = Tools.raspberry_pi_infos()
-        off_value = "0" if raspi["model"].lower().find("zero") else "1"
-        on_value = "1" if raspi["model"].lower().find("zero") else "0"
+        is_zero = "zero" in raspi["model"].lower()
+        off_value = "0" if is_zero else "1"
+        on_value = "1" if is_zero else "0"
         echo_value = on_value if enable else off_value
         self.logger.debug("Tweaking power led with value %s", echo_value)
         console = Console()
@@ -1090,8 +962,9 @@ class System(CleepModule):
             return
 
         raspi = Tools.raspberry_pi_infos()
-        off_value = "0" if raspi["model"].lower().find("zero") else "1"
-        on_value = "1" if raspi["model"].lower().find("zero") else "0"
+        is_zero = "zero" in raspi["model"].lower()
+        off_value = "0" if is_zero else "1"
+        on_value = "1" if is_zero else "0"
         echo_value = on_value if enable else off_value
         self.logger.debug("Tweaking activity led with value %s", echo_value)
         console = Console()

@@ -58,13 +58,6 @@ function($rootScope, $timeout, $q, toast, systemService, cleepService, confirm, 
                 });
         };
 
-        /**
-         * Set filesystem protection
-         */
-        self.setFilesystemProtection = function() {
-            //TODO
-        };
-
         /**************
          * Advanced tab
          **************/

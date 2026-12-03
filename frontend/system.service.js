@@ -10,13 +10,6 @@ function($rootScope, rpcService, cleepService, toast, cleepToolbarService) {
     self.restartButtonId = null;
     self.rebootButtonId = null;
     self.monitoring = false;
-    
-    /**
-     * Get filesystem infos
-     */
-    self.getFilesystemInfos = function() {
-        return rpcService.sendCommand('get_filesystem_infos', 'system', 30000);
-    };
 
     /**
      * Set monitoring
@@ -36,7 +29,7 @@ function($rootScope, rpcService, cleepService, toast, cleepToolbarService) {
     };
 
     /**
-     * Poweroff device 
+     * Poweroff device
      */
     self.poweroff = function() {
         return rpcService.sendCommand('poweroff_device', 'system');
@@ -95,13 +88,6 @@ function($rootScope, rpcService, cleepService, toast, cleepToolbarService) {
     };
 
     /**
-     * Set hostname
-     */
-    self.setHostname = function(hostname) {
-        return rpcService.sendCommand('set_hostname', 'system', {'hostname':hostname});
-    };
-
-    /**
      * Set event renderable
      */
     self.setEventRenderable = function(renderer, event, renderable) {
@@ -123,7 +109,7 @@ function($rootScope, rpcService, cleepService, toast, cleepToolbarService) {
     };
 
     /**
-     * Set backup update time
+     * Set backup config delay
      */
     self.setCleepBackupDelay = function(delay) {
         return rpcService.sendCommand('set_cleep_backup_delay', 'system', {'delay': delay});
