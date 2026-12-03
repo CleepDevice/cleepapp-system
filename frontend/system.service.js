@@ -4,8 +4,8 @@
  */
 angular
 .module('Cleep')
-.service('systemService', ['$rootScope', 'rpcService', 'cleepService', 'toastService', 'cleepToolbarService',
-function($rootScope, rpcService, cleepService, toast, cleepToolbarService) {
+.service('systemService', ['$rootScope', 'rpcService', 'cleepService', 'cleepToolbarService',
+function($rootScope, rpcService, cleepService, cleepToolbarService) {
     var self = this;
     self.restartButtonId = null;
     self.rebootButtonId = null;
@@ -96,7 +96,7 @@ function($rootScope, rpcService, cleepService, toast, cleepToolbarService) {
             'event_name': event,
             'renderable': renderable,
         })
-            .then(function(resp) {
+            .then(function() {
                 cleepService.reloadModuleConfig('system');
             });
     };
@@ -173,7 +173,8 @@ function($rootScope, rpcService, cleepService, toast, cleepToolbarService) {
     });
 
     /**
-     * Catch cpu monitoring event
+     * Catch cpu monitoring event — keep summary "monitor" widget in sync
+     * (chart devices are updated by core via device_id)
      */
     $rootScope.$on('system.monitoring.cpu', function(event, uuid, params) {
         for( var i=0; i<cleepService.devices.length; i++ ) {
@@ -185,7 +186,7 @@ function($rootScope, rpcService, cleepService, toast, cleepToolbarService) {
     });
 
     /**
-     * Catch memory monitoring event
+     * Catch memory monitoring event — keep summary "monitor" widget in sync
      */
     $rootScope.$on('system.monitoring.memory', function(event, uuid, params) {
         for( var i=0; i<cleepService.devices.length; i++ ) {

@@ -77,7 +77,6 @@ class System(CleepModule):
         self.__monitoring_memory_task = None
         self.__process = None
         self.__need_restart = False
-        self.cleep_update_pending = False
         self.cleep_backup = CleepBackup(self.cleep_filesystem, self.crash_report)
         self.cleep_backup_delay = None
         self.cleep_conf = CleepConf(self.cleep_filesystem)
@@ -128,13 +127,17 @@ class System(CleepModule):
             self.logger.info('Create missing "monitor" device')
             self._add_device({"type": "monitor", "name": "System monitor"})
         if not self.__monitor_cpu_uuid:
-            # add monitor cpu device (used to save cpu data into database and has no widget)
+            # add monitor cpu device (used to save cpu/chart data into database)
             self.logger.info('Create missing "monitorcpu" device')
-            self._add_device({"type": "monitorcpu", "name": "Cpu monitor"})
+            device = self._add_device({"type": "monitorcpu", "name": "Cpu monitor"})
+            if device:
+                self.__monitor_cpu_uuid = device["uuid"]
         if not self.__monitor_memory_uuid:
-            # add monitor memory device (used to save cpu data into database and has no widget)
+            # add monitor memory device (used to save memory/chart data into database)
             self.logger.info('Create missing "monitormemory" device')
-            self._add_device({"type": "monitormemory", "name": "Memory monitor"})
+            device = self._add_device({"type": "monitormemory", "name": "Memory monitor"})
+            if device:
+                self.__monitor_memory_uuid = device["uuid"]
 
         # configure not renderable events
         self._set_not_renderable_events()
@@ -405,6 +408,10 @@ class System(CleepModule):
         if not self._get_config_field("monitoring"):
             return
 
+        # avoid leaking tasks if start is called while already running
+        if self.__monitoring_cpu_task or self.__monitoring_memory_task:
+            self.__stop_monitoring_tasks()
+
         self.__monitoring_cpu_task = self.task_factory.create_task(self.MONITORING_CPU_DELAY, self._monitoring_cpu_task)
         self.__monitoring_cpu_task.start()
         self.__monitoring_memory_task = self.task_factory.create_task(self.MONITORING_MEMORY_DELAY, self._monitoring_memory_task)
@@ -488,11 +495,11 @@ class System(CleepModule):
                 ]
 
         """
-        lines = []
-        if os.path.exists(self.log_file):
-            lines = self.cleep_filesystem.read_data(self.log_file)
+        if not os.path.exists(self.log_file):
+            return []
 
-        return lines
+        lines = self.cleep_filesystem.read_data(self.log_file)
+        return lines if isinstance(lines, list) else []
 
     def clear_logs(self):
         """
@@ -733,7 +740,7 @@ class System(CleepModule):
                     "name": "delay",
                     "type": int,
                     "value": delay,
-                    "validator": lambda val: 5 <= val <= 120,
+                    "validator": lambda val: 5 <= val <= 60,
                 }
             ]
         )

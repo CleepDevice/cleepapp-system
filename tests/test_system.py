@@ -100,11 +100,19 @@ class TestsSystem(unittest.TestCase):
     def test_configure_create_all_devices(self):
         self.init_session(start_module=False)
         self.module.get_module_devices = Mock(return_value={})
-        self.module._add_device = Mock()
+        self.module._add_device = Mock(
+            side_effect=[
+                {"type": "monitor", "uuid": "mon-1"},
+                {"type": "monitorcpu", "uuid": "cpu-1"},
+                {"type": "monitormemory", "uuid": "mem-1"},
+            ]
+        )
 
         self.session.start_module(self.module)
 
         self.assertEqual(self.module._add_device.call_count, 3)
+        self.assertEqual(self.module._System__monitor_cpu_uuid, "cpu-1")
+        self.assertEqual(self.module._System__monitor_memory_uuid, "mem-1")
 
     def test_configure_create_missing_devices(self):
         self.init_session(start_module=False)
@@ -114,11 +122,13 @@ class TestsSystem(unittest.TestCase):
                 "789-789": {"type": "monitormemory"},
             }
         )
-        self.module._add_device = Mock()
+        self.module._add_device = Mock(return_value={"type": "monitorcpu", "uuid": "cpu-new"})
 
         self.session.start_module(self.module)
 
         self.assertEqual(self.module._add_device.call_count, 1)
+        self.assertEqual(self.module._System__monitor_cpu_uuid, "cpu-new")
+        self.assertEqual(self.module._System__monitor_memory_uuid, "789-789")
 
     def test_configure_disable_crash_report_at_startup(self):
         self.init_session(start_module=False)
@@ -320,6 +330,24 @@ class TestsSystem(unittest.TestCase):
         self.assertIsNone(self.module._System__monitoring_cpu_task)
         self.assertIsNone(self.module._System__monitoring_memory_task)
 
+    def test_start_monitoring_tasks_restarts_existing(self):
+        self.init_session()
+        self.module._get_config_field = Mock(return_value=True)
+        old_cpu = Mock()
+        old_memory = Mock()
+        new_cpu = Mock()
+        new_memory = Mock()
+        self.module._System__monitoring_cpu_task = old_cpu
+        self.module._System__monitoring_memory_task = old_memory
+        self.module.task_factory.create_task = Mock(side_effect=[new_cpu, new_memory])
+
+        self.module._System__start_monitoring_tasks()
+
+        old_cpu.stop.assert_called()
+        old_memory.stop.assert_called()
+        self.assertIs(self.module._System__monitoring_cpu_task, new_cpu)
+        self.assertIs(self.module._System__monitoring_memory_task, new_memory)
+
     @patch("backend.system.Console")
     def test_reboot_device(self, mock_console):
         self.init_session()
@@ -476,7 +504,7 @@ class TestsSystem(unittest.TestCase):
 
     def test_get_logs(self):
         self.init_session()
-        lines = ["line1", "line2"]
+        lines = ["line1\n", "line2\n"]
         self.session.cleep_filesystem.read_data = Mock(return_value=lines)
 
         with patch("os.path.exists") as mock_path_exists:
@@ -485,6 +513,16 @@ class TestsSystem(unittest.TestCase):
             logging.debug("Logs: %s" % logs)
 
         self.assertEqual(logs, lines)
+
+    def test_get_logs_read_failure(self):
+        self.init_session()
+        self.session.cleep_filesystem.read_data = Mock(return_value=None)
+
+        with patch("os.path.exists") as mock_path_exists:
+            mock_path_exists.return_value = True
+            logs = self.module.get_logs()
+
+        self.assertEqual(logs, [])
 
     def test_get_logs_not_exist(self):
         self.init_session()
@@ -497,6 +535,7 @@ class TestsSystem(unittest.TestCase):
             logging.debug("Logs: %s" % logs)
 
         self.assertEqual(logs, [])
+        self.assertFalse(self.session.cleep_filesystem.read_data.called)
 
     def test_clear_logs(self):
         self.init_session()
@@ -853,12 +892,12 @@ class TestsSystem(unittest.TestCase):
         self.module._set_config_field = Mock(return_value=True)
         self.module.set_cleep_backup_delay(5)
         self.assertEqual(self.module.cleep_backup_delay, 5)
-        self.module.set_cleep_backup_delay(120)
-        self.assertEqual(self.module.cleep_backup_delay, 120)
+        self.module.set_cleep_backup_delay(60)
+        self.assertEqual(self.module.cleep_backup_delay, 60)
 
         self.module._set_config_field = Mock(return_value=False)
         self.module.set_cleep_backup_delay(15)
-        self.assertEqual(self.module.cleep_backup_delay, 120)
+        self.assertEqual(self.module.cleep_backup_delay, 60)
 
     def test_set_cleep_backup_delay_exception(self):
         self.init_session()
@@ -876,8 +915,8 @@ class TestsSystem(unittest.TestCase):
         self.assertEqual(str(cm.exception), 'Parameter "delay" is invalid (specified="4")')
 
         with self.assertRaises(InvalidParameter) as cm:
-            self.module.set_cleep_backup_delay(121)
-        self.assertEqual(str(cm.exception), 'Parameter "delay" is invalid (specified="121")')
+            self.module.set_cleep_backup_delay(61)
+        self.assertEqual(str(cm.exception), 'Parameter "delay" is invalid (specified="61")')
 
     def test_install_driver_terminated_success_no_reboot_required(self):
         self.init_session()

@@ -18,6 +18,16 @@
 - Align config debug flag with `CleepConf.is_core_debugged`
 - Start/stop monitoring tasks when enabling/disabling monitoring
 - Detect Pi Zero LED polarity with `"zero" in model` (`.find("zero")` is falsy at index 0)
+- Store monitorcpu/monitormemory UUIDs after creating missing devices (charts/events on first boot)
+- Stop existing monitoring tasks before starting new ones (task leak)
+- Keep app-debug option state in sync after RPC success
+- Use `cl-btn-style` for reboot/poweroff buttons (design system)
+- Crash-report toast uses the clicked value (not a raced config watch)
+- Align backup delay validator with UI/docs (`5..60`)
+- Return RPC promises for poweroff/restart so success toast is accurate
+- Harden `get_logs` when filesystem read fails (`None` → `[]`)
+- Restore clear-logs action in Troubleshoot tab
+- Driver confirm copy: reboot only when the driver requires it
 
 ## [2.3.0] - 2024-09-30
 

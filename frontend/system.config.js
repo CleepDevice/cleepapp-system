@@ -4,14 +4,13 @@
  */
 angular
 .module('Cleep')
-.directive('systemConfigComponent', ['$rootScope', '$timeout', '$q', 'toastService', 'systemService', 'cleepService', 'confirmService', '$location',
-function($rootScope, $timeout, $q, toast, systemService, cleepService, confirm, $location) {
+.directive('systemConfigComponent', ['$rootScope', '$q', 'toastService', 'systemService', 'cleepService', 'confirmService', '$location',
+function($rootScope, $q, toast, systemService, cleepService, confirm, $location) {
     var systemController = ['$scope', function($scope) {
         var self = this;
         self.config = {};
         self.systemService = systemService;
         self.tabIndex = 'drivers';
-        self.needRestart = false;
         self.debugOptions = [];
         self.debugs = [];
         self.renderings = [];
@@ -43,7 +42,7 @@ function($rootScope, $timeout, $q, toast, systemService, cleepService, confirm, 
             systemService.backupCleepConfig()
                 .then(function() {
                     cleepService.reloadModuleConfig('system');
-                    toast.success('Configuration backuped');
+                    toast.success('Configuration backed up');
                 });
         };
 
@@ -99,9 +98,7 @@ function($rootScope, $timeout, $q, toast, systemService, cleepService, confirm, 
             systemService.setCrashReport(value)
                 .then(() => {
                     cleepService.reloadModuleConfig('system');
-
-                    const msg = self.config.crashreport ? 'Crash report enabled' : 'Crash report disabled';
-                    toast.success(msg);
+                    toast.success(value ? 'Crash report enabled' : 'Crash report disabled');
                 });
         };
 
@@ -125,7 +122,7 @@ function($rootScope, $timeout, $q, toast, systemService, cleepService, confirm, 
         self.poweroff = function() {
             confirm.open('Confirm device shutdown?', null, 'Poweroff device')
                 .then(function() {
-                    systemService.poweroff();
+                    return systemService.poweroff();
                 })
                 .then(function() {
                     toast.success('Device will shutdown in few seconds');
@@ -138,7 +135,7 @@ function($rootScope, $timeout, $q, toast, systemService, cleepService, confirm, 
         self.restart = function() {
             confirm.open('Confirm application restart?', null, 'Restart Cleep')
                 .then(function() {
-                    systemService.restart();
+                    return systemService.restart();
                 })
                 .then(function() {
                     toast.success('Cleep will restart in few seconds');
@@ -231,8 +228,22 @@ function($rootScope, $timeout, $q, toast, systemService, cleepService, confirm, 
         self.getLogs = function() {
             systemService.getLogs()
                 .then(function(resp) {
-                    self.logs = resp.data.join('');
-                    // self.refreshEditor();
+                    const lines = Array.isArray(resp.data) ? resp.data : [];
+                    self.logs = lines.join('');
+                });
+        };
+
+        /**
+         * Clear logs
+         */
+        self.clearLogs = function() {
+            confirm.open('Clear Cleep logs?', 'This will empty the log file on the device.', 'Clear logs')
+                .then(function() {
+                    return systemService.clearLogs();
+                })
+                .then(function() {
+                    self.logs = '';
+                    toast.success('Logs cleared');
                 });
         };
 
@@ -243,15 +254,16 @@ function($rootScope, $timeout, $q, toast, systemService, cleepService, confirm, 
             const requests = [];
             for (const option of self.debugOptions) {
                 const app = option.value;
-                if (option.debug && !appDebugs.includes(app)) {
-                    // app debug disabled
-                    requests.push(systemService.setModuleDebug(app, false));
+                const shouldDebug = appDebugs.includes(app);
+                if (option.debug === shouldDebug) {
+                    continue;
                 }
-
-                if (!option.debug && appDebugs.includes(app)) {
-                    // app debug enabled
-                    requests.push(systemService.setModuleDebug(app, true));
-                }
+                requests.push(
+                    systemService.setModuleDebug(app, shouldDebug)
+                        .then(function() {
+                            option.debug = shouldDebug;
+                        })
+                );
             }
             Promise.allSettled(requests);
         };
@@ -270,7 +282,7 @@ function($rootScope, $timeout, $q, toast, systemService, cleepService, confirm, 
             systemService.setTrace(value)
                 .then(function() {
                     const msg = value ? 'Trace enabled' : 'Trace disabled';
-                    toast.success('' + msg +'. Please restart application');
+                    toast.success(msg + '. Please restart application');
                 });
         };
 
@@ -306,6 +318,7 @@ function($rootScope, $timeout, $q, toast, systemService, cleepService, confirm, 
             self.codeButtons = [
                 { label: 'Refresh logs', icon: 'refresh', click: self.getLogs },
                 { label: 'Download logs', icon: 'download', click: self.downloadLogs },
+                { label: 'Clear logs', icon: 'delete', click: self.clearLogs, style: 'md-accent md-raised' },
             ];
         };
 
@@ -333,4 +346,3 @@ function($rootScope, $timeout, $q, toast, systemService, cleepService, confirm, 
         controllerAs: '$ctrl',
     };
 }]);
-

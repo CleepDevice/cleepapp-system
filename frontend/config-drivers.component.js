@@ -99,7 +99,7 @@ angular.module('Cleep').component('configDrivers', {
         };
 
         ctrl.install = function(driver) {
-            const content = 'Confirm "'+driver.drivername+'" driver installation ?<br>Depending on things to install, driver installation may take several minutes.<br><br>After installation device will reboot.';
+            const content = 'Confirm "'+driver.drivername+'" driver installation ?<br>Depending on things to install, driver installation may take several minutes.<br><br>Device will reboot afterwards only if the driver requires it.';
             confirmService.open('Install driver', content, 'Install', 'Cancel')
                 .then(function() {
                     const data = {
@@ -111,7 +111,7 @@ angular.module('Cleep').component('configDrivers', {
         };
 
         ctrl.uninstall = function(driver) {
-            const content = 'Confirm "'+driver.drivername+'" driver uninstallation ?<br><strong>Please note after driver uninstallation handled hardware should not work!</strong><br><br>After uninstallation device will reboot.';
+            const content = 'Confirm "'+driver.drivername+'" driver uninstallation ?<br><strong>Please note after driver uninstallation handled hardware should not work!</strong><br><br>Device will reboot afterwards only if the driver requires it.';
             confirmService.open('Uninstall driver', content, 'Uninstall', 'Cancel')
                 .then(function() {
                     const data = {
@@ -123,7 +123,7 @@ angular.module('Cleep').component('configDrivers', {
         };
 
         ctrl.repair = function(driver) {
-            const content = 'This will reinstall "'+driver.drivername+'" driver. Do you confirm ?<br><br>After reinstall device will reboot.';
+            const content = 'This will reinstall "'+driver.drivername+'" driver. Do you confirm ?<br><br>Device will reboot afterwards only if the driver requires it.';
             confirmService.open('Repair driver', content, 'Reinstall', 'Cancel')
                 .then(function() {
                     const data = {
