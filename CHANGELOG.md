@@ -2,8 +2,6 @@
 
 ## [Unreleased]
 
-## [2.4.0] - 2026-03-26
-
 ### Changed
 
 - Replace `postinst.sh` with declarative `scripts/postinst.json`
