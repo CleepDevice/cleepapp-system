@@ -26,7 +26,7 @@ class System(CleepModule):
     """
 
     MODULE_AUTHOR = "Cleep"
-    MODULE_VERSION = "2.4.0"
+    MODULE_VERSION = "3.0.0"
     MODULE_CATEGORY = "APPLICATION"
     MODULE_DEPS = []
     MODULE_DESCRIPTION = "Helps controlling and monitoring the device"
